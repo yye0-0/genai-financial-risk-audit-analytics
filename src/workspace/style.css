@@ -1,0 +1,63 @@
+/* The original analysis and experiments share the same sidebar and type scale. */
+.block-container {max-width: 1510px; padding: 3.9rem 4.2% 4rem}
+.stApp h1 {font-size: 1.95rem; letter-spacing: -.035em; font-weight: 680}
+.stApp h2 {font-size: 1.42rem; letter-spacing: -.015em}
+.stApp h3 {font-size: 1.18rem; font-weight: 630}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding: 1.2rem 1.4rem 2rem}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: .38rem}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {margin: .65rem 0 .05rem .7rem}
+[data-testid="stSidebar"] [data-testid="stButton"] button {justify-content:flex-start; border:0;
+    padding-left:.9rem; min-height:2.48rem; border-radius:.5rem}
+[data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"] {background:transparent}
+[data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"]:hover {background:#14867a12}
+[data-testid="stSidebar"] [data-testid="stSelectbox"] {margin:.95rem 0 .65rem}
+[data-testid="stSidebar"] a {font-size:.83rem; text-decoration:none}
+.identity {display:flex; align-items:center; gap:.72rem; font-size:1.13rem; line-height:1.15; font-weight:680;
+    padding:.45rem .4rem .8rem; border-bottom:1px solid #7c9baa3b}
+.identity small {display:block; font-size:.59rem; letter-spacing:.16em; margin-top:.32rem; opacity:.7}
+.logo {background:#0d3646; color:#8be1ca; font-weight:700; font-size:1rem; letter-spacing:-.04em;
+    padding:.63rem .55rem; border-radius:.65rem}
+[data-testid="stMetric"] {padding:.8rem 1rem; border:1px solid #7d9eac42; border-radius:.65rem; background:#44887907}
+[data-testid="stMetricValue"] {font-size:clamp(1.15rem, 1.95vw, 1.78rem);font-weight:600}
+[data-testid="stButton"] button {border-radius:.52rem; min-height:2.6rem}
+[data-testid="stButton"] button p {font-weight:550}
+.hero {display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:3.5%; align-items:center;
+    margin-bottom:.95rem;
+    border-radius:1rem; padding:1.75rem 2.05rem; background:linear-gradient(113deg,#0d283b 0%,#103d4b 74%,#104c53);
+    color:white; margin-top:.1rem}
+.hero .eyebrow {font-size:.715rem; color:#92e4d1; font-weight:650; letter-spacing:.145em}
+.hero h1 {font-size:clamp(1.6rem,2.38vw,2.5rem); line-height:1.32; letter-spacing:-.02em;
+    padding:.65rem 0 .55rem; color:#fff}
+.hero .lead {font-size:.94rem; color:#d4e6ea; line-height:1.78; max-width:33em}
+.hero .sample {display:inline-flex; align-items:center; gap:.45rem; background:#a4f0de12; border-radius:1rem;
+    border:1px solid #a4f0de42; color:#b9f3e6; margin-top:1rem; padding:.24rem .73rem; font-size:.78rem}
+.hero .sample:before {content:""; width:.43rem;height:.43rem; border-radius:50%; background:#81e5c7}
+.chart-panel {background:#041c2a40; border:1px solid #d6ffff29; padding:1.05rem 1.15rem; border-radius:.7rem}
+.chart-title {display:flex; justify-content:space-between; color:#f4fbfc; font-size:.79rem; font-weight:600}
+.chart-title span {color:#bcdbdf; font-size:.75rem; font-weight:400}
+.chart-row {display:grid; grid-template-columns:7.3rem 1fr 3.2rem; align-items:center; gap:.55rem;
+    color:#e8f6f9; font-size:.785rem; margin-top:.73rem}
+.track {background:#dbfaf71f; border-radius:.16rem; height:.54rem}
+.bar {background:#78d8bd; border-radius:.16rem; height:100%; min-width:1px}
+.chart-row b {text-align:right; color:#ecfbfa; font-variant-numeric:tabular-nums; font-weight:530}
+.chart-note {font-size:.735rem;color:#b1d0d6; margin-top:.84rem; line-height:1.45}
+.module {min-height:7.0rem; margin-bottom:.3rem}
+.module strong {font-size:1.08rem; font-weight:650}
+.module .tag {font-size:.72rem; font-weight:620; color:#08786f; background:#1ba88915; border-radius:.35rem;
+    padding:.19rem .45rem; margin-right:.5rem; vertical-align:2px}
+.module div {font-size:.87rem; opacity:.78; line-height:1.64; margin-top:.56rem}
+.section-header {font-size:1.2rem;font-weight:650;padding-top:.32rem;margin-bottom:.7rem}
+.section-header span {font-size:.83rem;opacity:.7; margin-left:.8rem;font-weight:400}
+@media(max-width:1150px) {
+  .hero {padding:1.35rem;gap:1rem;grid-template-columns:1fr 1.1fr}
+  .chart-row {grid-template-columns:6.5rem 1fr 3rem;gap:.4rem;font-size:.74rem}
+  .hero .eyebrow {letter-spacing:.1em;font-size:.66rem}
+  .module {min-height:8rem}
+}
+@media(max-width:970px) {
+  .hero {grid-template-columns:1fr}
+  .hero .sample {margin-top:.65rem}
+  .module {min-height:auto}
+  .section-header span {display:block;margin:.3rem 0}
+  .block-container {padding:3.85rem 1.2rem 3rem}
+}

@@ -65,6 +65,19 @@ def save_disposition(case_id: str, status: str, notes: str, actor: str,
         """, (case_id, now, actor, json.dumps(payload), dataset_sha256, model_version))
 
 
+def recent_cases(path: Path = DEFAULT_DB) -> list[dict]:
+    """Latest dispositions for this queue, with the number of saved revisions."""
+    if not path.is_file():
+        return []
+    with _connect(path) as connection:
+        rows = connection.execute("""
+            SELECT c.case_id, c.status, c.updated_at, COUNT(e.event_id) AS revisions
+            FROM cases c LEFT JOIN audit_events e ON c.case_id = e.case_id
+            GROUP BY c.case_id, c.status, c.updated_at ORDER BY c.updated_at DESC
+        """).fetchall()
+    return [dict(row) for row in rows]
+
+
 def list_events(case_id: str, path: Path = DEFAULT_DB) -> list[dict]:
     with _connect(path) as connection:
         rows = connection.execute(

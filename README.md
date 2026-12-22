@@ -1,237 +1,204 @@
-# GenAI Financial Risk Analytics & A/B Testing Platform
+# GenAI Financial Risk & Audit Analytics
 
-Compare alert queues at the same review capacity, run a randomized reviewer pilot and
-audit the trade-off between evidence quality, time and cost. A bounded Agent collects
-read-only evidence. People own the final decision.
+**Which transactions deserve a closer look, what evidence supports each alert, and did a new review policy help?** This project follows a mobile-money transaction from fraud scoring through a read-only investigation, an analyst brief, human review and an exportable audit record. A separate experiment lab measures how changes affect time, quality and cost.
 
-**[Experiment design and Windows setup](docs/AB_TEST_DESIGN.md) · [Results and next steps](docs/AB_TEST_REPORT.md) · [Analysis SQL](sql/) · [Configuration](config/experiments.yaml)**
+[Quick start](#quick-start) · [中文使用指南](docs/USER_GUIDE_CN.md) · [Walkthrough](#investigate-one-alert) · [Architecture](#how-the-system-works) · [Results](#what-the-results-show) · [Reproduction](#reproduce-the-pipeline)
 
-## Run the A/B lab locally
+[![Financial risk workspace with portfolio, investigations, Agent tools, audit history, governance and experiments](docs/landing.png)](docs/USER_GUIDE_CN.md)
 
-From a fresh clone with Python 3.12, run the following in PowerShell. If you already
-have the virtual environment, skip the first command. No activation script, key,
-Kaggle download or hosted model is needed for the demo.
+**Try it offline.** The repository includes 60 scored cases, three fictional investigations, a policy index and recorded model results. A fresh clone can generate an offline brief and save a review without downloading the full dataset, training a model or configuring a paid API.
+
+## Quick start
+
+Use Python 3.12 for the tested setup. From an existing clone, run `git pull --ff-only origin main` and skip the clone and environment creation steps.
+
+### Windows PowerShell
 
 ```powershell
+git clone https://github.com/yye0-0/genai-financial-risk-audit-analytics.git
+cd genai-financial-risk-audit-analytics
 python -m venv .deepseek-venv
 $py = ".\.deepseek-venv\Scripts\python.exe"
-& $py -m pip install -e ".[dev,analysis]"
-& $py -m src.experiments demo --mixed
+& $py -m pip install -e .
 & $py -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-On Linux or macOS use `python -m venv .venv` and replace `& $py` with `.venv/bin/python`.
-You can also run the demo from the first page. Switch to **PaySim 风控分析** for the original dashboard.
+### macOS and Linux
 
-| Experiment | Inputs | Observed in the reproducible demo |
+```bash
+git clone https://github.com/yye0-0/genai-financial-risk-audit-analytics.git
+cd genai-financial-risk-audit-analytics
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+Open the local address printed by Streamlit, typically [localhost:8501](http://localhost:8501). The interface uses Chinese instructions and English metrics. The **使用指南** page includes the commands for training, model configuration, testing and troubleshooting. Commands below use `python` for the same environment. In PowerShell substitute `& $py`, or use `.venv/bin/python` on macOS and Linux.
+
+## Explore the workspace
+
+| Open in the sidebar | What you can do | Output |
 |---|---|---|
-| Queue replay | 20,000 synthetic transactions, chronological holdout | Both queues found 5 fraud labels in 19 slots. The amount recall difference was inconclusive. |
-| Review pilot | Simulated A/A and A/B, 8 reviewers × 20 tasks per trial | Simulated time fell 16.45%, accuracy fell 2.50 pp. Quality and safety gates blocked rollout. |
-| Investigation | 100 fictional cases, offline rules | 479 tool calls for the bounded Agent and 500 for the fixed workflow. |
+| **风控总览** · Portfolio | Compare five scoring approaches. Adjust the review share to see how many fraud labels fit the budget. | PR-AUC, Precision@K, Recall@K |
+| **案例调查** · Investigation | Select an alert, examine controls and policy evidence, generate a brief and record a decision. | Masked case report with evidence and model version |
+| **Agent 与政策** · Evidence | Compare adaptive and fixed tool paths, change the call budget or search for a policy. | Tool trace, availability and policy references |
+| **审计记录** · Audit | Reopen reviewed cases and inspect earlier decisions in the selected data source. | Local SQLite events and JSON export |
+| **模型与 LLM 治理** · Governance | Inspect temporal splits, feature importance, retrieval checks, prompt contracts and Agent coverage. | Evaluation tables and provenance |
+| **A/B 实验平台** · Experiments | Replay policies under the same capacity, simulate a reviewer pilot or collect separate human reviews. | Funnel, uncertainty, guardrails, segments and ROI scenarios |
 
-**Evidence boundary** — This demo has no human observations or live LLM results.
-The review workspace stores real participant responses in separate local databases.
-Optional live runs require an explicit provider. Results for the earlier official PaySim
-modeling exercise appear below.
+## Investigate one alert
 
-![Simulated review dashboard with English metrics and rollout decision](docs/ab-dashboard.png)
+1. Click **开始调查一笔交易**. In a fresh clone, select `CASE-000120` from **Model alerts**. This fictional cash-out is for 92,735.71 units. Its amount matches the available origin balance.
+2. Inspect **RF_BALANCE_DRAIN** and **RF_MODEL_ALERT**. Open **政策依据与 Agent 取证**. PaySim has no customer history or relationship graph, so the Agent records missing evidence explicitly.
+3. Keep **Offline contract mock** selected and click **Generate analyst brief**. Review the evidence and uncertainties. The offline adapter checks the integration without sending a request.
+4. Set **Case status** to `REVIEWING`, add an evidence-based note and click **Save disposition**. Use **Download case report** for the current JSON. In **审计记录**, inspect the event and reopen the case.
+5. In **Agent 与政策**, try `AML-DEMO-002`. On this separate low-risk example the bounded workflow uses three tools and the fixed workflow uses five. Search for `POL-002` in the policy tab.
 
-## Original PaySim modeling and evaluation
+The app masks account IDs and hides offline labels until **Evaluation mode** is enabled. Use synthetic data and fictional notes only. The local demo has no user authentication. The analyst owns the decision. No tool can block funds or execute arbitrary database commands.
 
-- Official PaySim: **6,362,620 transactions**, **8,213 fraud labels**, 0.1291% overall prevalence.
-- Dataset SHA-256: `16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b`.
-- Complete time-step split: train steps 1–281, validation 282–355, test 356–743.
-- Untouched test set: 1,248,736 transactions and 4,250 fraud labels.
-- Models: Logistic Regression, HistGradientBoosting, balance-signature ablation HGB, Isolation Forest, and the PaySim legacy flag.
-- Probability calibration: Platt scaling on the natural-prevalence validation period.
-- Operating point: fixed on validation at a target 0.5% review capacity.
-- Automated tests across the project passed in two Python 3.12 environments. Run `python -m pytest -q` to reproduce.
-- Dashboard: tested through Streamlit's application test runner with no exceptions.
-- LLM status: the strict 60-case harness is complete; current results use a deterministic mock and are explicitly **not a real-LLM comparison**.
-- Investigation status: a synthetic, three-case benchmark compares a fixed workflow against a bounded Agent on required evidence collection, safety gates, and tool cost. It is a workflow test, **not** a production AML claim.
+| [Portfolio and review budget](docs/portfolio.png) | [Case evidence and controls](docs/case.png) |
+|---|---|
+| [![Portfolio metrics and queue capacity](docs/portfolio.png)](docs/portfolio.png) | [![Case investigation with masked account details](docs/case.png)](docs/case.png) |
+| [Read-only Agent comparison](docs/traces.png) | [Simulated review experiment](docs/ab-dashboard.png) |
+| [![Three versus five calls in a synthetic case](docs/traces.png)](docs/traces.png) | [![Simulated A/B decision with quality guardrails](docs/ab-dashboard.png)](docs/ab-dashboard.png) |
 
-## System design
+## How the system works
 
-```text
-Official PaySim CSV
-  ├─ chunked profile, schema checks, hash and data-quality report
-  ├─ complete-step train / validation / test split
-  ├─ leakage-controlled point-in-time features
-  │
-  ├─ Logistic Regression ─┐
-  ├─ HistGradientBoosting ├─ Platt calibration ─ capacity threshold
-  ├─ signature ablation ──┘
-  ├─ Isolation Forest novelty baseline
-  └─ PaySim legacy rule baseline
-               │
-       non-additive risk controls
-               │
-       policy grounding / TF-IDF retrieval
-               │
-       strict structured LLM narrative
-       + bounded evidence investigation Agent
-               │
-       Streamlit investigation workspace
-       + SQLite disposition audit trail
+```mermaid
+flowchart TD
+    A["PaySim transactions"] --> B["Time split and pre-event features"]
+    B --> C["Calibrated classifiers"]
+    B --> D["Isolation Forest and controls"]
+    C --> E["Ranked alert queue"]
+    D --> E
+    F["Saved evaluation cases"] --> G["Investigate one alert"]
+    E --> G
+    G --> H["Policy evidence and bounded tools"]
+    H --> I["Structured analyst brief"]
+    I --> J["Human disposition"]
+    J --> K["SQLite history and JSON export"]
+    B --> L["Separate policy replay"]
+    M["Synthetic scenarios"] --> N["Agent benchmark and reviewer pilot"]
+    L --> O["Compare quality, cost and uncertainty"]
+    N --> O
 ```
 
-The design takes inspiration from the [AI Financial Compliance & Audit System](https://github.com/Kavya24golla/AI-Financial-Compliance-Audit-System). The evaluation philosophy follows [FinanceBench](https://arxiv.org/abs/2311.11944) on evidence-grounded finance evaluation and [TieOutBench](https://github.com/DimaMerc/TieOutBench) on using deterministic checks wherever possible.
+- **Ranking.** [Features](src/features.py) exclude post-event balances, fraud labels and the legacy flag. [Modeling](src/modeling.py) samples only training negatives. Validation and test retain natural prevalence. Platt scaling and the operating threshold are fitted on validation.
+- **Investigation.** The [risk engine](src/risk_engine.py) uses the highest applicable priority floor to avoid double counting. [Policy lookup](src/rag.py) supports exact control IDs and TF-IDF search. The [Agent](src/investigation.py) selects up to five distinct read-only tools and observes each result before selecting another.
+- **Review.** The [brief](src/llm.py) has a typed output schema. The [case workspace](src/workspace/cases.py) checks case ID, label and recommended action before displaying it. The [audit store](src/audit_store.py) appends versioned decisions.
+- **Evaluation.** The [experiment runner](src/experiments/runner.py) separates offline policy replay, randomized human-review infrastructure, seeded behavior simulation and Agent benchmarking. [SQL](sql/) preserves assignment, exposure and submission counts.
 
-## Data and leakage controls
+## What the results show
 
-The source is [Synthetic Financial Datasets for Fraud Detection](https://www.kaggle.com/datasets/ealaxi/paysim1), licensed CC BY-SA 4.0. Post-transaction balances, `isFraud`, and `isFlaggedFraud` are excluded from model features. The model uses transaction type, log-transformed pre-transaction amounts/balances, cyclic hour, day, capped amount-to-balance ratios, remaining-balance ratio, zero-balance indicators, merchant destination, transfer/cash-out indicators, and a high-value indicator.
+### PaySim fraud ranking
 
-The training period contains 3.82M rows. To fit locally, training retains all 3,193 fraud rows and a reproducible sample of 299,819 legitimate rows. Validation and test remain at natural prevalence. Metrics are never calculated on the sampled training distribution.
+The [recorded modeling run](docs/EXPERIMENT_REPORT.md) used **6,362,620 simulated transactions** and 8,213 fraud labels. Whole time steps define training (1–281), validation (282–355) and test (356–743). The test period contains 1,248,736 transactions and 4,250 positive labels.
 
-## Official test results
+| Model | PR-AUC | ROC-AUC | Precision | Recall | Test alerts |
+|---|---:|---:|---:|---:|---:|
+| HistGradientBoosting | 0.9998 | 1.0000 | 0.4369 | 0.9998 | 9,725 |
+| Logistic Regression | 0.7407 | 0.9976 | 0.4886 | 0.8007 | 6,965 |
+| HGB without origin-balance signature | 0.5061 | 0.9753 | 0.2789 | 0.6313 | 9,619 |
+| Isolation Forest | 0.3350 | 0.9034 | 0.2361 | 0.3711 | 6,679 |
+| PaySim legacy flag | 0.0065 | 0.5015 | 1.0000 | 0.0031 | 13 |
 
-The validation operating threshold was selected for a 0.5% review capacity. Temporal distribution shift increased the champion's test alert rate to 0.7788%.
+The threshold targeted 0.5% of validation transactions and flagged 0.7788% on test. Selecting exactly the top 0.5% on test instead captures 4,249 of 4,250 positive labels in 6,243 slots. **Removing origin-balance features reduces PR-AUC from 0.9998 to 0.5061.** PaySim's injected balance-depletion pattern strongly influences these results. Real-world performance remains unknown.
 
-| Model | PR-AUC | ROC-AUC | Precision | Recall | F1 | Test alerts |
-|---|---:|---:|---:|---:|---:|---:|
-| HistGradientBoosting | 0.9998 | 1.0000 | 0.4369 | 0.9998 | 0.6081 | 9,725 |
-| Logistic Regression | 0.7407 | 0.9976 | 0.4886 | 0.8007 | 0.6069 | 6,965 |
-| HGB without origin-balance signature | 0.5061 | 0.9753 | 0.2789 | 0.6313 | 0.3869 | 9,619 |
-| Isolation Forest | 0.3350 | 0.9034 | 0.2361 | 0.3711 | 0.2886 | 6,679 |
-| PaySim legacy flag | 0.0065 | 0.5015 | 1.0000 | 0.0031 | 0.0061 | 13 |
+[Model card](docs/MODEL_CARD.md) · [Metrics and splits](artifacts/model_metrics.json) · [Model comparison](artifacts/model_comparison.csv) · [Feature importance](artifacts/feature_importance.csv)
 
-At the capacity-neutral top 0.5% of test transactions, HGB captured 4,249 of 4,250 fraud labels with 68.06% precision. This is a PaySim result, not an expected real-bank result.
+### Investigation and experiment evidence
 
-### The result that matters most
+| Evaluation | Evidence | Interpretation |
+|---|---|---|
+| Prompt contracts and retrieval | 60 frozen cases × 4 prompts with a mock adapter. Six retrieval queries. | Checks schema, action agreement and source references. No live-model ranking. |
+| Offline investigation | 100 fictional cases, 479 tool calls for the bounded Agent and 500 for fixed collection. | Both obeyed the synthetic policy. Fewer tool calls alone do not establish lower cost or latency. |
+| Equal-capacity replay | In a separate 20,000-row demo, both primary queues captured 5 positive labels in 19 slots. | The amount-recall difference was inconclusive. |
+| Reviewer simulation | 8 simulated reviewers × 20 tasks per trial. Time fell 16.45% while accuracy fell 2.50 percentage points. | Quality and safety gates blocked rollout. A/A also showed a quality imbalance. No human benefit is claimed. |
 
-Global permutation importance shows `amount_to_origin_balance` dominates the full HGB. Removing origin-balance signature features reduces PR-AUC from 0.9998 to 0.5061. PaySim injects fraud patterns that strongly resemble account depletion, so the near-perfect full-model result is a simulator upper bound. The ablation is included specifically to prevent a misleading performance claim.
+[LLM evaluation](docs/LLM_EVALUATION.md) · [Agent evaluation](docs/AGENT_EVALUATION.md) · [Experiment design](docs/AB_TEST_DESIGN.md) · [Results and recommendations](docs/AB_TEST_REPORT.md)
 
-See [the full experiment report](docs/EXPERIMENT_REPORT.md) and generated [model metrics](artifacts/model_metrics.json).
+## Reproduce the pipeline
 
-## LLM and prompt evaluation
+### Choose a data source
 
-Four prompt strategies are implemented:
+| Data source | How to use it | What is available |
+|---|---|---|
+| 随附案例 | Included in a fresh clone | A stratified [60-case sample](artifacts/eval_cases.json) and saved scores. The sample cannot estimate population fraud prevalence. |
+| 演示训练队列 | Run `python run_demo.py` and refresh | Retrain on the shipped 20,000-row demo, inspect sensitivity and run mock evaluation under `artifacts/demo/`. |
+| 本地评分队列 | Rebuild from the full dataset below | Retained alerts, false negatives and other test cases from the local scoring run, with a matching model bundle for sensitivity. |
 
-1. baseline;
-2. role plus constraints;
-3. few-shot structured example;
-4. grounded structured output.
+The sidebar lists available sources. An existing scored queue takes priority on startup. Each source uses a separate local audit database. The original queue continues to use `artifacts/case_audit.sqlite3`. The frozen sample uses `artifacts/sample_audit.sqlite3`. Demo training uses `artifacts/demo/case_audit.sqlite3`.
 
-The strict output contract requires an exact case ID, an enumerated risk label, approved workflow actions, evidence claims with dot-path citations, valid policy IDs, and explicit uncertainties. The 60-case frozen set is stratified across TP, FP, FN, and TN outcomes.
+<details>
+<summary><strong>Full PaySim training and evaluation</strong></summary>
 
-Automated checks include JSON validity, strict-schema validity, case/label/action agreement, citation precision and recall, evidence-path validity, red-flag coverage, unsupported-number checks, completeness, errors, and latency.
-
-The current mock scores 1.0 because it copies authoritative case fields. This is a **contract test only**. It does not establish that any prompt is superior. A valid prompt comparison requires an approved live or local model and is blocked until such a provider is configured.
-
-The six-query TF-IDF policy retrieval smoke test achieves Hit@1, Hit@3, and MRR of 1.0. The set is deliberately tiny and must not be presented as a broad RAG benchmark. Deterministic rule-to-policy ID lookup remains the safer path when a rule already knows its controlling policy.
-
-## Bounded investigation Agent
-
-The Agent is deliberately constrained. It can call only `get_case_context`, `get_account_history`, `get_counterparty_profile`, `get_network_snapshot`, and `get_policy_requirements`; all are read-only, return structured evidence, and have a hard five-tool budget. It has no unrestricted SQL/Cypher, external-network, disposition, account-freeze, or SAR-submission capability.
-
-The fixed-workflow baseline calls every tool. The bounded Agent selects tools from the allow-list based on evidence needs, records the full trace, and stops at the budget. The included offline planner makes the demo reproducible; a live model planner can be introduced only behind the same typed decision and guardrails. See [the Agent evaluation guide](docs/AGENT_EVALUATION.md).
-
-An Agent does not require a locally deployed open-weight LLM. Its core is the bounded state machine, typed tools, evidence validation, and human approval gate. The default provider is deterministic and credential-free. For a real comparison, the existing OpenAI-compatible adapter can point to an approved hosted endpoint, including DeepSeek-compatible endpoints, through `OPENAI_BASE_URL` and `LLM_MODEL`. This repository does not download or self-host a full DeepSeek model; a future local experiment should begin with a small quantized distill model and be reported separately.
-
-Run one synthetic investigation without any model credentials:
-
-```bash
-python scripts/run_investigation.py --case AML-DEMO-001
-```
-
-To let an approved OpenAI-compatible endpoint choose the next tool, copy `.env.example` to `.env`, set `OPENAI_API_KEY`, `OPENAI_BASE_URL`, and `LLM_MODEL`, then run:
-
-```bash
-python scripts/run_investigation.py --case AML-DEMO-001 --planner llm --provider openai
-```
-
-## Risk scoring and explainability
-
-Risk controls no longer add correlated signals together. The model, policy rules, and anomaly model independently set a priority floor; the maximum determines the triage score. This avoids counting an origin-balance pattern once inside the classifier and again as additive rule points.
-
-The dashboard provides:
-
-- global permutation importance;
-- single-case one-feature-at-a-time sensitivity;
-- rule evidence and policy IDs;
-- calibrated model score and operating threshold;
-- anomaly result;
-- explicit uncertainty and human-decision warnings.
-
-Local sensitivity is descriptive rather than causal: one engineered feature is replaced by its training reference while others remain fixed.
-
-## Investigation and audit workflow
-
-The Streamlit workspace includes:
-
-- masked account identifiers;
-- labels hidden outside Evaluation mode;
-- model alerts, false negatives, and retained-case queues;
-- policy evidence and strict LLM briefs;
-- analyst status and notes;
-- append-only SQLite disposition events;
-- model version and dataset hash in exported case reports.
-
-The system recommends an authorised temporary hold; it never directly freezes a customer or declares fraud.
-
-## Reproduce the original PaySim pipeline
-
-Clone the repository and create a local environment file if a real LLM provider
-will be used:
-
-```bash
-copy .env.example .env
-```
-
-The default `mock` provider needs no credentials. Never commit `.env`.
-
-Install the verified environment:
-
-```bash
-python -m pip install -r requirements-lock.txt pytest
-```
-
-Download PaySim if the verified CSV is not already present:
+Use [Kaggle PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1) under its dataset terms. Configure Kaggle credentials before downloading. Skip the first two commands if the CSV already exists. The full run regenerates local results under `artifacts/`, so preserve previous runs you need before starting.
 
 ```bash
 python -m pip install kaggle
 python scripts/download_paysim.py
-```
-
-Run the full official experiment:
-
-```bash
 python -m src.modeling --data data/raw/PS_20174392719_1491204439457_log.csv
 python -m src.pipeline --cases 60
 python scripts/evaluate_retrieval.py
 python -m src.evaluation --provider mock
 python -m src.agent_evaluation
-python -m pytest -q
-streamlit run app.py
 ```
 
-For a real LLM evaluation, install the optional dependency, set an approved endpoint and API key, and use `--provider openai`:
+The recorded dataset SHA-256 is `16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b`. The full CSV, fitted models, scored transaction queue and local audit databases are excluded from Git. Load only trusted model bundles.
+
+</details>
+
+<details>
+<summary><strong>Optional DeepSeek or local Ollama model</strong></summary>
+
+Install the optional SDK using `python -m pip install -e ".[llm]"`. If you use DeepSeek, create a local `.env` from [.env.example](.env.example) only if a local file does not already exist. Set `OPENAI_BASE_URL=https://api.deepseek.com`, `OPENAI_API_KEY` and `LLM_MODEL` to the endpoint, key and a model available to your account. The `openai` provider selects the compatible SDK. Keep keys out of Git.
+
+In **案例调查 → 生成设置**, choose **OpenAI-compatible API** for a hosted brief or **Local Ollama** for a local compatible server at `127.0.0.1:11434`. Set `OLLAMA_MODEL` to a locally installed model. Generating a hosted brief sends the masked case to the configured endpoint and may incur charges. For HTTP 402 check the provider balance. The default UI uses an offline mock.
+
+Run one investigation with the deterministic planner, or explicitly opt into a hosted planner with the second command.
 
 ```bash
-python -m pip install -e ".[llm]"
-python -m src.evaluation --provider openai
+python scripts/run_investigation.py --case AML-DEMO-001
+python scripts/run_investigation.py --case AML-DEMO-001 --planner llm --provider openai
 ```
 
-Do not send real customer identifiers to an external model. The included OpenAI-compatible adapter is for approved test data/endpoints only.
+For a full prompt benchmark use `python -m src.evaluation --provider openai --output-dir artifacts/experiments/live-prompts`. This can issue 240 paid requests. Use synthetic test data only.
 
-## Main artifacts
+</details>
 
-- `artifacts/data_profile.json`: source hash, quality checks, splits and prevalence.
-- `artifacts/model_metrics.json`: complete validation/test metrics and capacity curves.
-- `artifacts/model_comparison.csv`: flat model comparison.
-- `artifacts/feature_importance.csv`: validation permutation importance.
-- `artifacts/scored_transactions.csv`: retained test alert/evaluation queue.
-- `artifacts/eval_cases.json`: frozen stratified LLM cases and gold controls.
-- `artifacts/llm_eval_manifest.json`: states whether a run is a real LLM comparison.
-- `artifacts/retrieval_metrics.json`: small policy retrieval smoke test.
-- `artifacts/run_manifest.json`: dataset/code hashes, environment versions and commands.
-- `artifacts/case_audit.sqlite3`: local disposition log, created on first save.
+<details>
+<summary><strong>Offline experiments, SQL and randomized pilot</strong></summary>
 
-## Repository data policy
+```bash
+python -m pip install -e ".[analysis]"
+python -m src.experiments demo --mixed
+```
 
-The repository includes source code, tests, the small synthetic demo CSV, and
-lightweight verified evaluation artifacts. The official PaySim CSV/ZIP,
-generated model bundle, scored transaction queue, and local SQLite audit store
-are intentionally excluded. Recreate them with the commands above after
-downloading PaySim under its original licence.
+Or open **A/B 实验平台 → 实验中心 → 运行离线演示**. Inspect the policy replay, A/A checks, A/B estimates, uncertainty, segments and cost assumptions. The simulation and human pilot use separate SQLite files under `artifacts/experiments/`. Read the [protocol](docs/AB_TEST_DESIGN.md) before assigning participants. No real reviews are necessary for the demo.
+
+</details>
+
+### Verify the installation
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pip check
+python -m pytest -q --basetemp=.pytest-temp-risk
+```
+
+Reserve the temporary directory for pytest, which clears its contents. [Tests](tests/) exercise the offline home, investigation, audit and return flow, workspace navigation, randomized assignments, evidence boundaries, SQL metrics and API opt-in.
+
+## Project map
+
+| Path | Responsibility |
+|---|---|
+| [app.py](app.py) · [src/workspace](src/workspace/) | Navigation, quick start, portfolio, evidence, cases, audit and governance |
+| [src](src/) · [knowledge_base](knowledge_base/) | Models, controls, retrieval, tools, prompts and evaluation |
+| [src/experiments](src/experiments/) · [sql](sql/) | Randomization, data collection, statistical analysis and economics |
+| [config](config/) · [scripts](scripts/) | Training and study parameters, download and reproduction utilities |
+| [artifacts](artifacts/) · [docs](docs/) | Saved metrics, evaluation examples, documented methods and limitations |
+
+## Design references
+
+The workflow presentation draws on [MLflow](https://github.com/mlflow/mlflow), [Evidently](https://github.com/evidentlyai/evidently) and the [Fraud Detection Handbook](https://github.com/Fraud-Detection-Handbook/fraud-detection-handbook). Earlier project references include [AI Financial Compliance & Audit System](https://github.com/Kavya24golla/AI-Financial-Compliance-Audit-System), [FinanceBench](https://arxiv.org/abs/2311.11944) and [TieOutBench](https://github.com/DimaMerc/TieOutBench).
 

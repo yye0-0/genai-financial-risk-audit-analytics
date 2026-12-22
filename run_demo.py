@@ -15,7 +15,9 @@ def main() -> None:
     demo_dir = PATHS.artifacts / "demo"
     demo_dir.mkdir(parents=True, exist_ok=True)
     data_path = PATHS.raw / "demo_paysim.csv"
-    generate_demo_data(n_rows=20_000, seed=42).to_csv(data_path, index=False)
+    if not data_path.is_file():
+        data_path.parent.mkdir(parents=True, exist_ok=True)
+        generate_demo_data(n_rows=20_000, seed=42).to_csv(data_path, index=False)
     config = replace(load_config(), training_negative_sample=10_000,
                      anomaly_normal_sample=5_000, dashboard_top_alerts=500,
                      dashboard_normal_sample=100)
@@ -30,6 +32,9 @@ def main() -> None:
     details.groupby(["provider", "prompt_version"]).mean(numeric_only=True).reset_index().to_csv(
         demo_dir / "llm_eval_summary.csv", index=False)
     (demo_dir / "llm_outputs.json").write_text(json.dumps(outputs, indent=2), encoding="utf-8")
+    manifest = {"provider": "mock", "is_real_llm_comparison": False, "cases": len(cases),
+                "prompt_versions": details["prompt_version"].unique().tolist()}
+    (demo_dir / "llm_eval_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print("DEMO DATA ONLY — official artifacts in artifacts/ were not overwritten")
     print(json.dumps({"champion": metrics["champion"], "test": metrics["test"]}, indent=2))
 

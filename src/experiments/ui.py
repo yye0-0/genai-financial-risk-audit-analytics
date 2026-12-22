@@ -87,6 +87,20 @@ def center(out, cfg):
                    f"{p['accuracy_n_per_arm_independent']:,} 次。重复审核有相关性，当前只适合小规模试点。")
 
 
+def _submit_task(path, task_id, prefix, cfg, suggestion, draft):
+    """Commit before the next render so no controls from the previous case survive."""
+    action = st.session_state.get(prefix + "_action")
+    notes = st.session_state.get(prefix + "_notes", "")
+    reason = st.session_state.get(prefix + "_reason")
+    if not action or not notes.strip() or (suggestion and action != suggestion and not reason):
+        st.session_state[prefix + "_error"] = "请选择决定、填写审核依据，并在改判时选择原因。"
+        return
+    with database(path) as db:
+        if db.execute("SELECT 1 FROM review_outcomes WHERE assignment_id=?", (task_id,)).fetchone():
+            return
+        submit(db, task_id, action, notes, cfg, suggestion=suggestion, draft=draft, reason=reason)
+
+
 def workspace(out, cfg):
     st.title("审核工作台")
     st.caption("仅供本机合成案例试验。编号用于分配任务，不提供身份认证。请勿填写个人信息。")
@@ -151,17 +165,15 @@ def workspace(out, cfg):
                     st.session_state[prefix + "_notes"] = draft
         action = st.radio("你的决定", list(ACTIONS), format_func=LABELS.get,
                           index=None, horizontal=True, key=prefix + "_action")
-        notes = st.text_area("审核依据", key=prefix + "_notes")
-        reason = None
+        st.text_area("审核依据", key=prefix + "_notes")
         if suggestion and action and action != suggestion:
-            reason = st.selectbox("改判原因", ["证据不足", "风险被低估", "风险被高估", "资料冲突", "其他"],
-                                  index=None, key=prefix + "_reason")
-        if st.button("提交并进入下一题", type="primary", key=prefix + "_submit"):
-            if not action or not notes.strip() or (suggestion and action != suggestion and not reason):
-                st.error("请选择决定、填写审核依据，并在改判时选择原因。")
-                return
-            submit(db, i, action, notes, cfg, suggestion=suggestion, draft=draft, reason=reason)
-            st.rerun()
+            st.selectbox("改判原因", ["证据不足", "风险被低估", "风险被高估", "资料冲突", "其他"],
+                         index=None, key=prefix + "_reason")
+        st.button("提交并进入下一题", type="primary", key=prefix + "_submit",
+                  on_click=_submit_task,
+                  args=(out / f"{trial}.sqlite3", i, prefix, cfg, suggestion, draft))
+        if error := st.session_state.pop(prefix + "_error", None):
+            st.error(error)
 
 
 def policy_panel(result):
@@ -314,21 +326,8 @@ def review_panel(page, out, cfg):
 
 def render():
     cfg = settings()
-    st.markdown("""
-    <style>
-    .block-container {padding-top:3.6rem; max-width:1440px}
-    [data-testid="stMetric"] {padding:13px 15px; border:1px solid #829fae42;
-        border-top:3px solid #14867a; border-radius:9px; background:#42848608}
-    [data-testid="stMetricValue"] {font-size:clamp(1.25rem, 2.1vw, 1.85rem); font-weight:600}
-    [data-testid="stSidebar"] [role="radiogroup"] {gap:0.7rem}
-    [data-testid="stSidebar"] [role="radiogroup"] label p {font-size:1rem}
-    .stApp h1 {font-size:2.05rem; letter-spacing:.01em}
-    .stApp h3 {font-size:1.27rem; font-weight:650}
-    </style>
-    """, unsafe_allow_html=True)
     out = Path(os.getenv("RISK_EXPERIMENT_DIR", str(OUTPUT)))
-    page = st.sidebar.radio("实验导航", PAGES)
-    st.sidebar.caption("本机试验 · 合成数据 · 人工终审")
+    page = st.radio("实验导航", PAGES, horizontal=True, key="experiment_page")
     try:
         if page == PAGES[0]:
             center(out, cfg)

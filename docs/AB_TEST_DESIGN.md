@@ -28,7 +28,7 @@ $py = ".\.deepseek-venv\Scripts\python.exe"
 
 `--basetemp` 只用于测试专用的空目录，pytest 会清理里面的内容。没有安装可选的 `analysis` 时仍可运行 `python -m src.experiments`。其他系统可直接用虚拟环境里的 Python 替换 `& $py`。
 
-打开终端显示的本地地址。默认工作区有实验中心、审核工作台、效果看板、分层分析、成本与 ROI、迭代建议。指标名与导出字段保持英文。原来的 PaySim 工作区仍需原建模流程生成的队列和模型。
+打开终端显示的本地地址，从项目首页选择「A/B 实验平台」。这里有实验中心、审核工作台、效果看板、分层分析、成本与 ROI、迭代建议。指标名与导出字段保持英文。项目首页还提供风控总览、随附案例调查、Agent 与政策、审计记录、模型与 LLM 治理和使用指南。完整评分队列与单案特征敏感性需先在本地训练。
 
 结果写入 `artifacts/experiments/`。每个协议保留独立的 SQLite 文件。配置、种子、面板来源或模型发生变化时，使用新的输出目录，避免跨版本混合。命令行示例为 `--output artifacts/experiments/v2`，对应的看板可在启动前设置 `$env:RISK_EXPERIMENT_DIR = "artifacts/experiments/v2"`。看板读取仓库的 [experiments.yaml](../config/experiments.yaml)，自定义 `--config` 文件用于命令行分析。
 
