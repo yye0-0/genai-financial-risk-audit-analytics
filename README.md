@@ -64,24 +64,7 @@ The app masks account IDs and hides offline labels until **Evaluation mode** is 
 
 ## How the system works
 
-```mermaid
-flowchart TD
-    A["PaySim transactions"] --> B["Time split and pre-event features"]
-    B --> C["Calibrated classifiers"]
-    B --> D["Isolation Forest and controls"]
-    C --> E["Ranked alert queue"]
-    D --> E
-    F["Saved evaluation cases"] --> G["Investigate one alert"]
-    E --> G
-    G --> H["Policy evidence and bounded tools"]
-    H --> I["Structured analyst brief"]
-    I --> J["Human disposition"]
-    J --> K["SQLite history and JSON export"]
-    B --> L["Separate policy replay"]
-    M["Synthetic scenarios"] --> N["Agent benchmark and reviewer pilot"]
-    L --> O["Compare quality, cost and uncertainty"]
-    N --> O
-```
+![PaySim scoring and saved cases feed a read-only investigation, a human decision and an audit trail. Separate policy replays and synthetic trials measure quality and cost.](docs/risk-workflow.png)
 
 - **Ranking.** [Features](src/features.py) exclude post-event balances, fraud labels and the legacy flag. [Modeling](src/modeling.py) samples only training negatives. Validation and test retain natural prevalence. Platt scaling and the operating threshold are fitted on validation.
 - **Investigation.** The [risk engine](src/risk_engine.py) uses the highest applicable priority floor to avoid double counting. [Policy lookup](src/rag.py) supports exact control IDs and TF-IDF search. The [Agent](src/investigation.py) selects up to five distinct read-only tools and observes each result before selecting another.
@@ -197,8 +180,3 @@ Reserve the temporary directory for pytest, which clears its contents. [Tests](t
 | [src/experiments](src/experiments/) · [sql](sql/) | Randomization, data collection, statistical analysis and economics |
 | [config](config/) · [scripts](scripts/) | Training and study parameters, download and reproduction utilities |
 | [artifacts](artifacts/) · [docs](docs/) | Saved metrics, evaluation examples, documented methods and limitations |
-
-## Design references
-
-The workflow presentation draws on [MLflow](https://github.com/mlflow/mlflow), [Evidently](https://github.com/evidentlyai/evidently) and the [Fraud Detection Handbook](https://github.com/Fraud-Detection-Handbook/fraud-detection-handbook). Earlier project references include [AI Financial Compliance & Audit System](https://github.com/Kavya24golla/AI-Financial-Compliance-Audit-System), [FinanceBench](https://arxiv.org/abs/2311.11944) and [TieOutBench](https://github.com/DimaMerc/TieOutBench).
-
