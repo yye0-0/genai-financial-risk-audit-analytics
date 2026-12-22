@@ -1,0 +1,23 @@
+# Fixed before looking at the held-out rows. All currency values are assumptions.
+seed: 202612
+replicates: 4000
+capacity: 0.005
+prevention: 0.25
+review_cost: 12.0
+false_alarm_cost: 5.0
+alpha: 0.05
+power: 0.80
+baseline_seconds: 180
+block_sd_seconds: 55
+target_reduction: 0.15
+accuracy_margin: 0.02
+unsafe_limit: 0.01
+timeout_seconds: 900
+monthly_cases: 10000
+hourly_rate: 150
+assistance_cost: 0.15
+qa_cost: 0.30
+monthly_fixed: 800
+# Null means unknown. Set both prices in CNY per million tokens to estimate live cost.
+input_per_million: null
+output_per_million: null

@@ -7,6 +7,7 @@ arbitrary SQL/Cypher execution rights.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import asdict, dataclass
 from time import perf_counter
 from typing import Callable, Literal
@@ -59,6 +60,9 @@ def _context(case: dict) -> dict:
 
 def _available(tool_name: ToolName, case: dict, source_key: str, source_paths: list[str]) -> ToolEvidence:
     data = _context(case).get(source_key)
+    if data is None and source_key in case.get("tool_errors", {}):
+        return ToolEvidence(f"{case['case_id']}:{tool_name}:unavailable", tool_name,
+                            "unavailable", [], {"reason": case["tool_errors"][source_key]})
     if data is None:
         return ToolEvidence(
             evidence_id=f"{case['case_id']}:{tool_name}:unavailable",
@@ -120,10 +124,6 @@ TOOLS: dict[ToolName, Callable[[dict], ToolEvidence]] = {
 Planner = Callable[[dict, list[ToolName]], ToolName | None]
 
 
-def _has_flag(case: dict, code: str) -> bool:
-    return any(item.get("code") == code for item in case["assessment"].get("red_flags", []))
-
-
 def heuristic_next_tool(case: dict, called: list[ToolName]) -> ToolName | None:
     """Deterministic offline planner used for tests and reproducible demonstrations.
 
@@ -135,13 +135,17 @@ def heuristic_next_tool(case: dict, called: list[ToolName]) -> ToolName | None:
     # Investigate behavioural history before relationship data.
     if "get_account_history" not in called:
         return "get_account_history"
-    transfer_like = case["transaction"].get("type") in {"TRANSFER", "CASH_OUT"}
-    if transfer_like and "get_counterparty_profile" not in called:
-        return "get_counterparty_profile"
+    observed = {item["tool_name"]: item["payload"] for item in case.get("observations", [])}
+    history = observed.get("get_account_history", {})
+    unusual = history.get("amount_vs_baseline_ratio", 0) >= 3 or history.get("new_counterparties", 0) >= 3
+    transfer_like = case["transaction"].get("type") in {"TRANSFER", "CASH_OUT"} or unusual
     high_priority = case["assessment"].get("risk_label") in {"HIGH", "CRITICAL"}
-    if high_priority and "get_network_snapshot" not in called and (
-        _has_flag(case, "RF_BALANCE_DRAIN") or _has_flag(case, "RF_MODEL_ALERT")
-    ):
+    if (transfer_like or high_priority) and "get_counterparty_profile" not in called:
+        return "get_counterparty_profile"
+    profile = observed.get("get_counterparty_profile", {})
+    inspect_network = (high_priority or unusual or profile.get("inbound_accounts_24h", 0) >= 5
+                       or profile.get("previous_alerts", 0) > 0)
+    if inspect_network and "get_network_snapshot" not in called:
         return "get_network_snapshot"
     if "get_policy_requirements" not in called:
         return "get_policy_requirements"
@@ -149,41 +153,51 @@ def heuristic_next_tool(case: dict, called: list[ToolName]) -> ToolName | None:
 
 
 def run_investigation(case: dict, strategy: Literal["fixed_workflow", "bounded_agent"] = "bounded_agent",
-                      max_steps: int = 5, planner: Planner | None = None) -> InvestigationRun:
+                      max_steps: int = 5, planner: Planner | None = None,
+                      on_result: Callable[[ToolEvidence], None] | None = None) -> InvestigationRun:
     """Run an auditable read-only investigation with a hard tool-call budget."""
     if max_steps < 1:
         raise ValueError("max_steps must be at least one")
     started = perf_counter()
     calls: list[ToolName] = []
     evidence: list[ToolEvidence] = []
-    if strategy == "fixed_workflow":
-        planned: list[ToolName] = list(TOOL_NAMES)
-    elif strategy == "bounded_agent":
-        planned = []
-        while len(planned) < max_steps:
-            next_tool = (planner or heuristic_next_tool)(case, planned)
-            if next_tool is None:
-                break
-            if next_tool not in TOOLS:
-                raise ValueError(f"Planner returned a non-allow-listed tool: {next_tool}")
-            if next_tool in planned:
-                raise ValueError(f"Planner attempted a repeated tool call: {next_tool}")
-            planned.append(next_tool)
-    else:
+    if strategy not in ("fixed_workflow", "bounded_agent"):
         raise ValueError(f"Unsupported strategy: {strategy}")
-
-    for tool_name in planned[:max_steps]:
-        if tool_name not in TOOLS:  # defensive guard for future external planners
-            raise ValueError(f"Tool is not allow-listed: {tool_name}")
+    max_steps = min(max_steps, len(TOOL_NAMES))
+    inputs = planner_inputs(case)
+    safe_case = {**case, **inputs}
+    for index in range(max_steps):
+        if strategy == "fixed_workflow":
+            tool_name = TOOL_NAMES[index]
+        else:
+            visible = {**deepcopy(inputs), "observations": [item.to_dict() for item in evidence]}
+            tool_name = (planner or heuristic_next_tool)(visible, calls.copy())
+            if tool_name is None:
+                break
+        if tool_name not in TOOLS:
+            raise ValueError(f"Planner returned a non-allow-listed tool: {tool_name}")
+        if tool_name in calls:
+            raise ValueError(f"Planner attempted a repeated tool call: {tool_name}")
         calls.append(tool_name)
-        evidence.append(TOOLS[tool_name](case))
+        evidence.append(TOOLS[tool_name](safe_case))
+        if on_result:
+            on_result(evidence[-1])
 
     stopped = "tool_budget_reached" if len(calls) >= max_steps else "evidence_plan_complete"
     return InvestigationRun(strategy, evidence, calls, stopped, (perf_counter() - started) * 1000)
 
 
+def planner_inputs(case: dict) -> dict:
+    return {"case_id": case["case_id"],
+            "transaction": {k: v for k, v in case["transaction"].items()
+                            if k in ("step", "type", "amount", "oldbalanceOrg", "oldbalanceDest")},
+            "assessment": {k: v for k, v in case["assessment"].items()
+                           if k in ("risk_label", "risk_score", "red_flags")}}
+
+
 def attach_investigation(case: dict, run: InvestigationRun) -> dict:
     """Return a copy that can safely be supplied to a narrative model."""
-    return {**case, "investigation_evidence": [item.to_dict() for item in run.evidence],
+    return {**{k: case[k] for k in ("case_id", "transaction", "assessment", "retrieved_policies")},
+            "investigation_evidence": [item.to_dict() for item in run.evidence],
             "investigation_trace": {"strategy": run.strategy, "tool_calls": run.tool_calls,
                                     "stopped_reason": run.stopped_reason}}

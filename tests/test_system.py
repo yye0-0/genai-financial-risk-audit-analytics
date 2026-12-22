@@ -118,7 +118,8 @@ def test_agent_evaluation_and_narrative_use_only_collected_evidence():
     assert (summary["task_success_rate"] == 1).all()
     case = attach_investigation(cases[0], run_investigation(cases[0]))
     raw = MockLLM().generate(build_prompt("grounded_structured", case), case)
-    assert evaluate_response(raw, case)["source_path_validity"] == 1
+    assert "gold" not in case and "investigation_context" not in case
+    assert evaluate_response(raw, {**case, "gold": cases[0]["gold"]})["source_path_validity"] == 1
 
 
 def test_live_planner_rejects_an_unapproved_tool_before_execution():

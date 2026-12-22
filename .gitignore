@@ -2,7 +2,16 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+.deepseek-venv/
+.pytest-temp*/
+*.egg-info/
+.streamlit/secrets.toml
+*.sqlite3*
+artifacts/experiments/
+artifacts/agent_eval_*.csv
 .env
+.env.local
+.env.*.local
 AGENTS.md
 sources/
 .tmp_resume_review/

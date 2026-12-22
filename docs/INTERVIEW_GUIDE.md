@@ -1,5 +1,17 @@
 # Interview guide
 
+## Experiment design and decision-making
+
+I built a randomized reviewer pilot with 40 matched blocks, recorded exposure and
+decisions in SQLite, and used a randomization test plus quality guardrails to
+evaluate a proposed assistance workflow. On simulated behavior, time decreased
+16.45% while accuracy decreased 2.50 percentage points. I recommended testing
+evidence checks on complex cases before expanding the pilot.
+
+State explicitly that these are simulated outcomes. No bank deployment, reviewer
+recruitment, realized savings or live DeepSeek result is claimed. See the
+[experiment report](AB_TEST_REPORT.md) for the A/A anomaly, uncertainty and limitations.
+
 ## 60-second version
 
 “I built a human-in-the-loop fraud alert system on the full 6.36-million-row PaySim dataset. I split by complete time periods into train, validation and test, excluded post-transaction balances and legacy flags from learned features, retained all fraud examples while downsampling only training negatives, and calibrated supervised scores on natural-prevalence validation data. I compared Logistic Regression, gradient boosting, an origin-balance ablation, Isolation Forest and the legacy rule. The full gradient-boosting model ranked 4,249 of 4,250 test fraud labels in the top 0.5%, but permutation importance and ablation showed that the near-perfect result relies heavily on PaySim's simulated balance-depletion pattern—the ablated PR-AUC fell to 0.506. I therefore treat the result as a pipeline benchmark, not expected bank performance. A deterministic risk layer attaches policy-linked evidence; an optional LLM only writes a strict, source-cited analyst brief. The Streamlit workflow masks identifiers, hides labels, records human dispositions and versions every case report.”

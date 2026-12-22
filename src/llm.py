@@ -76,7 +76,7 @@ class MockLLM(LLMProvider):
 
 
 class OpenAICompatibleLLM(LLMProvider):
-    def __init__(self, model: str | None = None):
+    def __init__(self, model: str | None = None, *, local: bool = False):
         try:
             from openai import OpenAI
         except ImportError as exc:
@@ -84,12 +84,19 @@ class OpenAICompatibleLLM(LLMProvider):
         kwargs = {"api_key": os.environ.get("OPENAI_API_KEY")}
         if os.environ.get("OPENAI_BASE_URL"):
             kwargs["base_url"] = os.environ["OPENAI_BASE_URL"]
-        self.client = OpenAI(**kwargs)
-        self.model = model or os.environ.get("LLM_MODEL", "gpt-4.1-mini")
+        if local:
+            kwargs = {"api_key": "ollama", "base_url": "http://127.0.0.1:11434/v1"}
+        self.client = OpenAI(**kwargs, max_retries=0, timeout=60)
+        self.model = model or (os.getenv("OLLAMA_MODEL", "qwen3:4b") if local
+                               else os.environ.get("LLM_MODEL", "gpt-4.1-mini"))
+        self.last_usage = None
 
     def generate(self, prompt: str, case: dict) -> str:
+        self.last_usage = None
         response = self.client.chat.completions.create(
             model=self.model, temperature=0, messages=[{"role": "user", "content": prompt}])
+        if response.usage:
+            self.last_usage = (response.usage.prompt_tokens, response.usage.completion_tokens)
         return response.choices[0].message.content or ""
 
 
@@ -97,6 +104,8 @@ def get_provider(name: str | None = None) -> LLMProvider:
     provider = (name or os.environ.get("LLM_PROVIDER", "mock")).lower()
     if provider == "mock":
         return MockLLM()
+    if provider == "ollama":
+        return OpenAICompatibleLLM(local=True)
     if provider in {"openai", "openai_compatible"}:
         return OpenAICompatibleLLM()
     raise ValueError(f"Unsupported LLM_PROVIDER={provider}")

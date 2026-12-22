@@ -1,8 +1,42 @@
-# GenAI-Enhanced Financial Risk & Audit Analytics
+# GenAI Financial Risk Analytics & A/B Testing Platform
 
-An interview-ready, human-in-the-loop fraud alert prioritisation and evidence-grounded investigation system built and evaluated on the official Kaggle PaySim file. Conventional models rank transactions; deterministic controls attach traceable red flags; a bounded Agent collects only allow-listed evidence; an optional LLM converts supplied evidence into a schema-validated analyst brief. The LLM never owns the fraud decision.
+Compare alert queues at the same review capacity, run a randomized reviewer pilot and
+audit the trade-off between evidence quality, time and cost. A bounded Agent collects
+read-only evidence. People own the final decision.
 
-## Verified status
+**[Experiment design and Windows setup](docs/AB_TEST_DESIGN.md) · [Results and next steps](docs/AB_TEST_REPORT.md) · [Analysis SQL](sql/) · [Configuration](config/experiments.yaml)**
+
+## Run the A/B lab locally
+
+From a fresh clone with Python 3.12, run the following in PowerShell. If you already
+have the virtual environment, skip the first command. No activation script, key,
+Kaggle download or hosted model is needed for the demo.
+
+```powershell
+python -m venv .deepseek-venv
+$py = ".\.deepseek-venv\Scripts\python.exe"
+& $py -m pip install -e ".[dev,analysis]"
+& $py -m src.experiments demo --mixed
+& $py -m streamlit run app.py --server.address 127.0.0.1
+```
+
+On Linux or macOS use `python -m venv .venv` and replace `& $py` with `.venv/bin/python`.
+You can also run the demo from the first page. Switch to **PaySim 风控分析** for the original dashboard.
+
+| Experiment | Inputs | Observed in the reproducible demo |
+|---|---|---|
+| Queue replay | 20,000 synthetic transactions, chronological holdout | Both queues found 5 fraud labels in 19 slots. The amount recall difference was inconclusive. |
+| Review pilot | Simulated A/A and A/B, 8 reviewers × 20 tasks per trial | Simulated time fell 16.45%, accuracy fell 2.50 pp. Quality and safety gates blocked rollout. |
+| Investigation | 100 fictional cases, offline rules | 479 tool calls for the bounded Agent and 500 for the fixed workflow. |
+
+**Evidence boundary** — This demo has no human observations or live LLM results.
+The review workspace stores real participant responses in separate local databases.
+Optional live runs require an explicit provider. Results for the earlier official PaySim
+modeling exercise appear below.
+
+![Simulated review dashboard with English metrics and rollout decision](docs/ab-dashboard.png)
+
+## Original PaySim modeling and evaluation
 
 - Official PaySim: **6,362,620 transactions**, **8,213 fraud labels**, 0.1291% overall prevalence.
 - Dataset SHA-256: `16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b`.
@@ -11,7 +45,7 @@ An interview-ready, human-in-the-loop fraud alert prioritisation and evidence-gr
 - Models: Logistic Regression, HistGradientBoosting, balance-signature ablation HGB, Isolation Forest, and the PaySim legacy flag.
 - Probability calibration: Platt scaling on the natural-prevalence validation period.
 - Operating point: fixed on validation at a target 0.5% review capacity.
-- Automated tests: **11 passed**.
+- Automated tests across the project passed in two Python 3.12 environments. Run `python -m pytest -q` to reproduce.
 - Dashboard: tested through Streamlit's application test runner with no exceptions.
 - LLM status: the strict 60-case harness is complete; current results use a deterministic mock and are explicitly **not a real-LLM comparison**.
 - Investigation status: a synthetic, three-case benchmark compares a fixed workflow against a bounded Agent on required evidence collection, safety gates, and tool cost. It is a workflow test, **not** a production AML claim.
@@ -135,7 +169,7 @@ The Streamlit workspace includes:
 
 The system recommends an authorised temporary hold; it never directly freezes a customer or declares fraud.
 
-## Run
+## Reproduce the original PaySim pipeline
 
 Clone the repository and create a local environment file if a real LLM provider
 will be used:
@@ -149,7 +183,7 @@ The default `mock` provider needs no credentials. Never commit `.env`.
 Install the verified environment:
 
 ```bash
-python -m pip install -r requirements-lock.txt
+python -m pip install -r requirements-lock.txt pytest
 ```
 
 Download PaySim if the verified CSV is not already present:

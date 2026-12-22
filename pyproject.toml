@@ -4,22 +4,27 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genai-risk-audit"
-version = "0.1.0"
-description = "Evidence-grounded fraud analytics and LLM evaluation on PaySim"
+version = "0.2.0"
+description = "Financial risk analytics, bounded investigations and review experiments"
 requires-python = ">=3.10"
 dependencies = [
   "joblib>=1.3,<1.5",
   "numpy>=1.24,<2",
   "pandas>=2.0,<3",
+  "pyarrow>=14,<20",
+  "altair>=5,<6",
   "pydantic>=2.0",
   "python-dotenv>=1.0,<2",
   "PyYAML>=6.0",
   "scikit-learn>=1.3,<1.6",
+  "scipy>=1.10,<2",
+  "threadpoolctl>=3.1",
   "streamlit>=1.30,<2",
 ]
 
 [project.optional-dependencies]
 llm = ["openai>=1.30"]
+analysis = ["statsmodels>=0.14,<0.15"]
 dev = ["pytest>=8.0"]
 
 [tool.setuptools.packages.find]

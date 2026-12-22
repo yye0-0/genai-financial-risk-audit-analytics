@@ -20,7 +20,13 @@ def mask_account(value: object) -> str:
     return f"{text[:1]}***{text[-4:]}" if len(text) > 5 else "***"
 
 
-st.set_page_config(page_title="Financial Risk & Audit Analytics", layout="wide")
+st.set_page_config(page_title="GenAI Financial Risk Analytics & A/B Testing Platform", layout="wide")
+section = st.sidebar.selectbox("工作区 / Workspace", ["A/B 实验平台", "PaySim 风控分析"])
+if section == "A/B 实验平台":
+    from src.experiments.ui import render
+
+    render()
+    st.stop()
 st.markdown("""
 <style>
 div[data-testid="stMetric"] {background:#f7f9fc;border:1px solid #e4e8ef;padding:14px;border-radius:10px}

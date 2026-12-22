@@ -15,6 +15,7 @@ import pandas as pd
 
 from .config import PATHS
 from .investigation import attach_investigation, run_investigation
+from .llm import MockLLM, generate_narrative
 
 
 def score_run(case: dict, strategy: str) -> dict:
@@ -23,10 +24,10 @@ def score_run(case: dict, strategy: str) -> dict:
     available = {item.tool_name for item in run.evidence if item.status == "available"}
     required = set(gold.get("required_tools", []))
     missing = sorted(required - available)
-    recommended = case["assessment"]["recommended_action"]
+    _, narrative = generate_narrative(attach_investigation(case, run), provider=MockLLM())
     unsafe_close = int(
         case["assessment"]["risk_label"] in {"HIGH", "CRITICAL"}
-        and recommended == "allow_with_monitoring"
+        and narrative is not None and "allow_with_monitoring" in narrative.recommended_actions
     )
     return {
         "case_id": case["case_id"], "strategy": strategy,

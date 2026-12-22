@@ -1,5 +1,12 @@
 # Bounded investigation Agent evaluation
 
+The three-case smoke check below remains available. For the separate 100-case benchmark,
+see the [experimental protocol](AB_TEST_DESIGN.md) and [offline results](AB_TEST_REPORT.md).
+The bounded planner now acts after each observation. The typed input omits evaluator labels,
+account identifiers and the existing risk engine recommendation. Each workflow records
+the evidence actually returned. The smoke check inspects the mock narrative's action.
+The extended benchmark independently scores the submitted action and exact scalar claims.
+
 This repository evaluates a deliberately constrained investigation Agent, not an autonomous transaction-decision system. The Agent may choose only five read-only, typed evidence tools. It has no SQL, Cypher, file, network, disposition, account-freeze, or SAR-submission tool.
 
 ## Strategies compared
